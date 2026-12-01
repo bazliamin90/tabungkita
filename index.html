@@ -73,6 +73,10 @@
   .filters input, .filters select, .ctrl select {
     padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .filters input { flex: 1 1 240px; }
+  .date-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+               border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); cursor: pointer; }
+  .date-chip:hover { filter: brightness(1.05); }
+  .date-chip .x { font-size: 16px; line-height: 1; color: var(--text-2); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .kpi, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
   .kpi { padding: 14px 16px; }
@@ -166,6 +170,9 @@
 
   <div class="filters">
     <input id="search" type="search" placeholder="Cari data (nama, perkara, dll.) …" aria-label="Cari">
+    <select id="yearSel" aria-label="Tahun"></select>
+    <select id="monthSel" aria-label="Bulan"></select>
+    <button class="date-chip hidden" id="dateChip" type="button" title="Buang tapisan tarikh"><span id="dateChipText"></span><span class="x" aria-hidden="true">×</span></button>
     <select id="catFilterCol" aria-label="Tapis lajur"></select>
     <select id="catFilterVal" aria-label="Nilai tapisan"></select>
   </div>
@@ -218,6 +225,8 @@ const PIE_MAX_SLICES = 7;                    // smaller slices fold into "Other"
 const MONEY_COLUMNS = ['C'];  // shown with 2 decimals, e.g. 30.00, 0.05
 const LINK_COLUMNS = ['E'];   // shown as a clickable link
 const LINK_TEXT = 'Lihat';
+const DATE_COLUMN = 'A';                     // Tarikh: used by the Tahun / Bulan filter
+const MONTHS_MS = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 const LOCALE = 'ms-MY';                      // Malay month names & number format
 /* ========================================== */
 
@@ -274,6 +283,7 @@ function lock(message) {
   $('app').classList.add('hidden');
   $('lock').classList.remove('hidden');
   $('username').value = ''; $('passcode').value = '';
+  $('search').value = ''; $('yearSel').innerHTML = ''; $('monthSel').innerHTML = '';
   $('lockError').textContent = message || '';
   $('username').focus();
 }
@@ -325,7 +335,9 @@ function setData(res) {
     : (isBlank(v) ? '' : String(v).trim())));
   $('meta').textContent = 'Hai, ' + state.user + ' · ' + state.rows.length.toLocaleString(LOCALE) + ' baris · dikemas kini ' +
     new Date(res.updated).toLocaleString(LOCALE);
+  const keepY = $('yearSel').value, keepM = $('monthSel').value;
   buildControls();
+  buildDateControls(keepY, keepM);
   applyFilters();
 }
 
@@ -381,11 +393,81 @@ function onFilterColChange() {
 function applyFilters() {
   const q = $('search').value.trim().toLowerCase();
   const fc = $('catFilterCol').value, fv = $('catFilterVal').value;
+  const di = dateIdx(), { y, m } = dateSel();
   state.filtered = state.rows.filter(r =>
+    (di < 0 || ((!y || (r[di] && r[di].getFullYear() === y)) && (!m || (r[di] && r[di].getMonth() + 1 === m)))) &&
     (fc === '' || fv === '' || r[fc] === fv) &&
     (!q || r.some((v, i) => state.types[i] !== 'link' && String(fmtCell(v, i)).toLowerCase().includes(q))));
   state.page = 0;
   renderAll();
+}
+
+/* ---------- Tahun / Bulan filter ---------- */
+const dateIdx = () => { const i = colIndex(DATE_COLUMN); return state.types[i] === 'date' ? i : -1; };
+const dateSel = () => ({ y: Number($('yearSel').value) || 0, m: Number($('monthSel').value) || 0 });
+
+function buildDateControls(keepY, keepM) {
+  const di = dateIdx();
+  const show = di >= 0;
+  ['yearSel', 'monthSel'].forEach(id => $(id).classList.toggle('hidden', !show));
+  if (!show) { $('yearSel').innerHTML = $('monthSel').innerHTML = ''; updateDateChip(); return; }
+  const years = [...new Set(state.rows.map(r => r[di]).filter(Boolean).map(d => d.getFullYear()))].sort((a, b) => b - a);
+  $('yearSel').innerHTML = '<option value="">Semua tahun</option>' +
+    '<optgroup label="Pantas"><option value="p:thisMonth">Bulan ini</option><option value="p:lastMonth">Bulan lepas</option><option value="p:thisYear">Tahun ini</option></optgroup>' +
+    '<optgroup label="Tahun">' + years.map(y => `<option value="${y}">${y}</option>`).join('') + '</optgroup>';
+  setYear(keepY && !String(keepY).startsWith('p:') ? Number(keepY) : 0);
+  buildMonthOptions();
+  if (keepM) setMonth(Number(keepM));
+  updateDateChip();
+}
+
+function setYear(y) {
+  if (y && !$('yearSel').querySelector(`option[value="${y}"]`)) {   // year with no data yet (e.g. a quick pick)
+    $('yearSel').querySelector('optgroup[label="Tahun"]').insertAdjacentHTML('afterbegin', `<option value="${y}">${y}</option>`);
+  }
+  $('yearSel').value = y ? String(y) : '';
+}
+function setMonth(m) {
+  if (m && !$('monthSel').querySelector(`option[value="${m}"]`)) {
+    $('monthSel').insertAdjacentHTML('beforeend', `<option value="${m}">${MONTHS_MS[m - 1]}</option>`);
+  }
+  $('monthSel').value = m ? String(m) : '';
+}
+
+/** Months offered = months that have data in the chosen year (or in any year). */
+function buildMonthOptions() {
+  const di = dateIdx(), y = Number($('yearSel').value) || 0, prev = $('monthSel').value;
+  const months = [...new Set(state.rows.map(r => r[di]).filter(d => d && (!y || d.getFullYear() === y)).map(d => d.getMonth() + 1))].sort((a, b) => a - b);
+  $('monthSel').innerHTML = '<option value="">Semua bulan</option>' + months.map(m => `<option value="${m}">${MONTHS_MS[m - 1]}</option>`).join('');
+  $('monthSel').value = months.includes(Number(prev)) ? prev : '';
+}
+
+function onYearChange() {
+  const v = $('yearSel').value;
+  if (v.startsWith('p:')) {
+    const now = new Date();
+    let y = now.getFullYear(), m = now.getMonth() + 1;
+    if (v === 'p:lastMonth') { m -= 1; if (m === 0) { m = 12; y -= 1; } }
+    setYear(y); buildMonthOptions(); setMonth(v === 'p:thisYear' ? 0 : m);
+  } else {
+    buildMonthOptions();
+  }
+  updateDateChip(); applyFilters();
+}
+function onMonthChange() { updateDateChip(); applyFilters(); }
+function clearDate() { setYear(0); buildMonthOptions(); setMonth(0); updateDateChip(); applyFilters(); }
+
+function periodLabel() {
+  const { y, m } = dateSel();
+  if (!y && !m) return '';
+  if (y && m) return `${MONTHS_MS[m - 1]} ${y}`;
+  if (y) return `Tahun ${y}`;
+  return `Setiap ${MONTHS_MS[m - 1]}`;
+}
+function updateDateChip() {
+  const label = periodLabel();
+  $('dateChip').classList.toggle('hidden', !label);
+  $('dateChipText').textContent = label;
 }
 
 function renderAll() { renderKpis(); renderPie(); renderChart(); renderTable(); }
@@ -405,7 +487,7 @@ function renderPie() {
   });
   let data = [...sums].map(([key, value]) => ({ key, value })).sort((a, b) => b.value - a.value);
   const total = data.reduce((a, d) => a + d.value, 0);
-  $('pieSub').textContent = total ? `${data.length} penyumbang` + (state.filtered.length === state.rows.length ? '' : ' · ditapis') : '';
+  $('pieSub').textContent = total ? `${data.length} penyumbang` + (periodLabel() ? ' · ' + periodLabel() : (state.filtered.length === state.rows.length ? '' : ' · ditapis')) : '';
   if (!total) { el.innerHTML = '<div class="empty">Tiada amaun KREDIT untuk dipaparkan.</div>'; return; }
   if (data.length > PIE_MAX_SLICES + 1) {
     const rest = data.slice(PIE_MAX_SLICES);
@@ -468,11 +550,25 @@ function renderKpis() {
   const balance = kredit.sum - debit.sum;
   const tile = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div>
     <div class="value">${fmtMoney(value)}</div><div class="sub">${sub}</div></div>`;
-  const scope = rows.length === state.rows.length ? '' : ' · ditapis';
-  $('kpis').innerHTML =
+  const period = periodLabel();
+  const scope = period ? ' · ' + period : (rows.length === state.rows.length ? '' : ' · ditapis');
+  let html =
     tile('KREDIT', kredit.sum, `${kredit.n.toLocaleString(LOCALE)} transaksi${scope}`) +
     tile('DEBIT', debit.sum, `${debit.n.toLocaleString(LOCALE)} transaksi${scope}`) +
-    tile('BAKI', balance, `KREDIT − DEBIT${scope}`);
+    tile(period ? 'BAKI TEMPOH INI' : 'BAKI', balance, `KREDIT − DEBIT${scope}`);
+  // Closing balance of the whole tabung at the end of the chosen period (ignores search & other filters)
+  const { y, m } = dateSel(), di = dateIdx();
+  if (y && di >= 0) {
+    const end = m ? new Date(y, m, 0, 23, 59, 59, 999) : new Date(y, 11, 31, 23, 59, 59, 999);
+    let closing = 0;
+    state.rows.forEach(r => {
+      if (!r[di] || r[di] > end) return;
+      const t = String(r[typeIdx] ?? '').trim().toUpperCase(), a = Number(r[amtIdx]) || 0;
+      if (KREDIT_LABELS.includes(t)) closing += a; else if (DEBIT_LABELS.includes(t)) closing -= a;
+    });
+    html += tile('BAKI AKHIR', closing, `Jumlah tabung setakat ${end.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+  }
+  $('kpis').innerHTML = html;
 }
 
 /* ---------- Chart ---------- */
@@ -480,10 +576,16 @@ function aggregate() {
   const g = Number($('groupBy').value);
   const m = $('measure').value, agg = $('agg').value;
   const isDate = state.types[g] === 'date';
+  const { y: selY, m: selM } = dateSel();
+  const daily = isDate && selY && selM && g === dateIdx();   // one month chosen → one point per day
+  const pad = n => String(n).padStart(2, '0');
   const groups = new Map();
+  if (daily && (m === 'count' || agg === 'sum')) {           // show every day of the month, even quiet ones
+    for (let d = 1; d <= new Date(selY, selM, 0).getDate(); d++) groups.set(`${selY}-${pad(selM)}-${pad(d)}`, []);
+  }
   state.filtered.forEach(r => {
     let key = r[g];
-    if (isDate) { if (!key) return; key = key.getFullYear() + '-' + String(key.getMonth() + 1).padStart(2, '0'); }
+    if (isDate) { if (!key) return; key = key.getFullYear() + '-' + pad(key.getMonth() + 1) + (daily ? '-' + pad(key.getDate()) : ''); }
     else if (key === '') key = '(kosong)';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m === 'count' ? 1 : r[m]);
@@ -558,7 +660,9 @@ function lineChart(el, data, label) {
   const n = data.length;
   const x = i => padL + (n === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (n - 1));
   const y = v => padT + (1 - Math.max(v, 0) / max) * (H - padT - padB);
-  const monthLabel = k => { const [yy, mm] = k.split('-'); return new Date(yy, mm - 1).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }); };
+  const monthLabel = k => { const [yy, mm, dd] = k.split('-');
+    return dd ? new Date(yy, mm - 1, dd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })
+              : new Date(yy, mm - 1).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }); };
   let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(label)} mengikut masa">`;
   [0, .25, .5, .75, 1].forEach(t => s += `<line x1="${padL}" x2="${W - padR}" y1="${y(t * max)}" y2="${y(t * max)}" stroke="var(--grid)"/>
     <text x="${padL - 8}" y="${y(t * max) + 4}" text-anchor="end">${fmtNum(t * max)}</text>`);
@@ -647,6 +751,9 @@ $('logoutConfirm').addEventListener('click', () => lock(''));
 $('logoutModal').addEventListener('click', e => { if (e.target === $('logoutModal')) closeLogoutModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLogoutModal(); });
 $('search').addEventListener('input', applyFilters);
+$('yearSel').addEventListener('change', onYearChange);
+$('monthSel').addEventListener('change', onMonthChange);
+$('dateChip').addEventListener('click', clearDate);
 $('catFilterCol').addEventListener('change', onFilterColChange);
 $('catFilterVal').addEventListener('change', applyFilters);
 ['groupBy', 'measure', 'agg'].forEach(id => $(id).addEventListener('change', renderChart));
