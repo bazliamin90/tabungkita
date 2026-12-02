@@ -73,6 +73,34 @@
   .filters input, .filters select, .ctrl select {
     padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .filters input { flex: 1 1 240px; }
+  /* Contribution status */
+  .contrib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .contrib { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--accent-soft); }
+  .contrib .icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; flex: 0 0 auto;
+                   background: var(--accent); color: #fff; }
+  .contrib .who { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .contrib .amt { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Data as cards on phones */
+  .cards { display: none; }
+  #mobileSort { display: none; }
+  .rec { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+  .rec-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .rec-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec-amt { font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rec-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--text-2); font-size: 13px; margin-top: 4px; }
+  .badge { font-size: 11px; font-weight: 600; letter-spacing: .03em; padding: 2px 7px; border-radius: 999px;
+           border: 1px solid var(--border); color: var(--text); }
+  .rec-extra { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+  a { color: var(--accent); }
+  .rec a { margin-left: auto; font-weight: 600; text-decoration: none; }
+  @media (max-width: 640px) {
+    #app { padding: 16px 12px 48px; }
+    .table-wrap { display: none; }
+    .cards { display: block; }
+    #mobileSort { display: inline-block; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .pager { justify-content: space-between; }
+  }
   .date-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
                border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); cursor: pointer; }
   .date-chip:hover { filter: brightness(1.05); }
@@ -91,8 +119,16 @@
   #chart svg { display: block; width: 100%; overflow: visible; }
   #chart text { fill: var(--text-2); font-size: 12px; }
   #chart .lbl { fill: var(--text); }
+  .tabs { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+  .tab { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-weight: 600; }
+  .tab.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .chart-legend { display: flex; gap: 14px; color: var(--text-2); font-size: 13px; }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .chart-legend .swatch { margin-right: 0; }
+  .chart-title { font-size: 15px; margin: 4px 0 2px; }
+  .chart-note { margin-bottom: 10px; }
   .tooltip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface);
-             padding: 6px 9px; border-radius: 6px; font-size: 12px; white-space: nowrap;
+             padding: 6px 9px; border-radius: 6px; font-size: 12px; white-space: pre; line-height: 1.5;
              transform: translate(-50%, calc(-100% - 10px)); opacity: 0; transition: opacity .1s; }
   .pie-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; position: relative; }
   .pie-wrap svg { width: 240px; height: 240px; flex: 0 0 auto; }
@@ -185,20 +221,35 @@
   </section>
 
   <section class="panel">
+    <div class="panel-head"><h2 id="contribTitle">Status Sumbangan</h2><span class="ctrl" id="contribSub"></span></div>
+    <div id="contrib"></div>
+  </section>
+
+  <section class="panel">
     <div class="panel-head">
-      <h2 id="chartTitle">Carta</h2>
-      <div class="ctrl">
-        Kumpul ikut <select id="groupBy"></select>
-        Papar <select id="measure"></select>
-        <select id="agg"><option value="sum">Jumlah</option><option value="avg">Purata</option></select>
+      <div class="tabs" role="tablist">
+        <button class="tab on" id="tabFlow" role="tab" type="button" aria-selected="true">Masuk &amp; Keluar</button>
+        <button class="tab" id="tabBal" role="tab" type="button" aria-selected="false">Baki Tabung</button>
       </div>
+      <div class="chart-legend" id="chartLegend"></div>
     </div>
+    <h2 id="chartTitle" class="chart-title"></h2>
+    <div class="ctrl chart-note" id="chartNote"></div>
     <div id="chart"></div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>Data</h2><span class="ctrl" id="rowCount"></span></div>
-    <div class="scroll"><table id="dataTable"></table></div>
+    <div class="panel-head"><h2>Data</h2>
+      <span class="ctrl"><span id="rowCount"></span>
+        <select id="mobileSort" aria-label="Susun">
+          <option value="">Susunan asal</option>
+          <option value="date:-1">Terbaru dahulu</option>
+          <option value="date:1">Terlama dahulu</option>
+          <option value="amt:-1">Jumlah tertinggi</option>
+          <option value="amt:1">Jumlah terendah</option>
+        </select></span></div>
+    <div class="scroll table-wrap"><table id="dataTable"></table></div>
+    <div class="cards" id="dataCards"></div>
     <div class="pager">
       <button class="btn" id="prevPage" type="button">‹ Sebelum</button>
       <span id="pageInfo"></span>
@@ -235,11 +286,11 @@ const state = { username: '', passcode: '', headers: [], rows: [], types: [], fi
                 sortCol: -1, sortDir: 1, page: 0 };
 
 /* ---------- Fetching ---------- */
-function requestData(username, passcode) {
+function requestData(username, passcode, isLogin) {
   // Served by Apps Script → call the server function directly
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     return new Promise((resolve, reject) =>
-      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getData(username, passcode));
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getData(username, passcode, !!isLogin));
   }
   // Hosted elsewhere → POST to the web app (text/plain avoids a CORS preflight)
   if (!API_URL || API_URL.startsWith('PASTE_')) {
@@ -248,7 +299,7 @@ function requestData(username, passcode) {
   return fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ username, passcode })
+    body: JSON.stringify({ username, passcode, login: !!isLogin })
   }).then(r => r.json());
 }
 
@@ -258,7 +309,7 @@ async function load(username, passcode, fromLock) {
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>' + (fromLock ? 'Menyemak…' : 'Memuat semula…');
   $('lockError').textContent = '';
   try {
-    const res = await requestData(username, passcode);
+    const res = await requestData(username, passcode, fromLock);
     if (!res || !res.ok) {
       if (fromLock) { $('lockError').textContent = (res && res.error) || 'Ralat berlaku. Sila cuba lagi.'; }
       else { lock((res && res.error) || 'Sesi telah tamat.'); }
@@ -269,6 +320,7 @@ async function load(username, passcode, fromLock) {
     lastActivity = Date.now();
     $('lock').classList.add('hidden');
     $('app').classList.remove('hidden');
+    renderChart();   // redraw now that the panel has its real width
   } catch (err) {
     const msg = 'Tidak dapat menghubungi pelayan. ' + (err && err.message ? err.message : '');
     if (fromLock) $('lockError').textContent = msg; else alert(msg);
@@ -367,17 +419,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>
 function buildControls() {
   const opts = (list) => list.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
   const textCols = state.types.map((t, i) => [i, t]).filter(([, t]) => t === 'text').map(([i]) => i);
-  const groupCols = state.types.map((t, i) => [i, t]).filter(([, t]) => t === 'text' || t === 'date').map(([i]) => i);
-  const numCols = state.types.map((t, i) => [i, t]).filter(([, t]) => t === 'number').map(([i]) => i);
 
   $('catFilterCol').innerHTML = opts([['', 'Tapis…'], ...textCols.map(i => [i, state.headers[i]])]);
   $('catFilterCol').classList.toggle('hidden', !textCols.length);
   $('catFilterVal').innerHTML = ''; $('catFilterVal').classList.add('hidden');
 
-  $('groupBy').innerHTML = opts(groupCols.map(i => [i, state.headers[i]]));
-  $('measure').innerHTML = opts([['count', 'Bilangan baris'], ...numCols.map(i => [i, state.headers[i]])]);
-  if (numCols.length) $('measure').value = numCols[0];
-  $('groupBy').closest('.ctrl').classList.toggle('hidden', !groupCols.length);
 }
 
 function onFilterColChange() {
@@ -470,7 +516,44 @@ function updateDateChip() {
   $('dateChipText').textContent = label;
 }
 
-function renderAll() { renderKpis(); renderPie(); renderChart(); renderTable(); }
+function renderAll() { renderKpis(); renderPie(); renderContrib(); renderChart(); renderTable(); }
+
+/* ---------- Who has contributed in a month ---------- */
+function contribMonth() {
+  const now = new Date(), nowY = now.getFullYear(), nowM = now.getMonth() + 1;
+  const { y, m } = dateSel();
+  if (y && m) return { y, m };
+  if (y) return { y, m: y === nowY ? nowM : 12 };
+  if (m) return { y: nowY, m };
+  return { y: nowY, m: nowM };
+}
+
+function renderContrib() {
+  const el = $('contrib');
+  const di = dateIdx(), typeIdx = colIndex(TYPE_COLUMN), amtIdx = colIndex(AMOUNT_COLUMN), nameIdx = colIndex(PIE_GROUP_COLUMN);
+  const { y, m } = contribMonth();
+  const monthName = `${MONTHS_MS[m - 1]} ${y}`;
+  $('contribTitle').textContent = `Status Sumbangan · ${monthName}`;
+  $('contribSub').textContent = '';
+  if (di < 0) { el.innerHTML = '<div class="empty">Lajur tarikh tidak dijumpai.</div>'; return; }
+  const people = new Map();   // only people who contributed in that month (ignores search and other filters)
+  state.rows.forEach(r => {
+    const d = r[di], name = String(r[nameIdx] ?? '').trim();
+    if (!d || !name || d.getFullYear() !== y || d.getMonth() + 1 !== m) return;
+    if (!PIE_LABELS.includes(String(r[typeIdx] ?? '').trim().toUpperCase())) return;
+    const key = name.toLowerCase();   // "Siti" and "siti " count as one person
+    if (!people.has(key)) people.set(key, { name, sum: 0 });
+    const p = people.get(key);
+    if (p.name === p.name.toLowerCase() && name !== name.toLowerCase()) p.name = name;   // prefer "Siti" over "siti"
+    p.sum += Number(r[amtIdx]) || 0;
+  });
+  const list = [...people.values()].sort((a, b) => b.sum - a.sum || a.name.localeCompare(b.name));
+  if (!list.length) { el.innerHTML = `<div class="empty">Belum ada sumbangan untuk ${monthName}.</div>`; return; }
+  const total = list.reduce((a, p) => a + p.sum, 0);
+  $('contribSub').textContent = `${list.length} penyumbang · ${fmtMoney(total)}`;
+  el.innerHTML = `<div class="contrib-grid">${list.map(p =>
+    `<div class="contrib"><span class="icon" aria-hidden="true">✓</span><span class="who">${esc(p.name)}</span><span class="amt">${fmtMoney(p.sum)}</span></div>`).join('')}</div>`;
+}
 
 /* ---------- Pie (donut) of KREDIT amounts by column D ---------- */
 function renderPie() {
@@ -482,10 +565,11 @@ function renderPie() {
     if (!PIE_LABELS.includes(String(r[typeIdx] ?? '').trim().toUpperCase())) return;
     const amt = Number(r[amtIdx]) || 0;
     if (amt <= 0) return;
-    const key = String(r[grpIdx] ?? '').trim() || '(kosong)';
-    sums.set(key, (sums.get(key) || 0) + amt);
+    const name = String(r[grpIdx] ?? '').trim() || '(kosong)', k = name.toLowerCase();
+    if (!sums.has(k)) sums.set(k, { name, value: 0 });   // "Siti" and "siti " count as one person
+    sums.get(k).value += amt;
   });
-  let data = [...sums].map(([key, value]) => ({ key, value })).sort((a, b) => b.value - a.value);
+  let data = [...sums.values()].map(({ name, value }) => ({ key: name, value })).sort((a, b) => b.value - a.value);
   const total = data.reduce((a, d) => a + d.value, 0);
   $('pieSub').textContent = total ? `${data.length} penyumbang` + (periodLabel() ? ' · ' + periodLabel() : (state.filtered.length === state.rows.length ? '' : ' · ditapis')) : '';
   if (!total) { el.innerHTML = '<div class="empty">Tiada amaun KREDIT untuk dipaparkan.</div>'; return; }
@@ -572,79 +656,10 @@ function renderKpis() {
 }
 
 /* ---------- Chart ---------- */
-function aggregate() {
-  const g = Number($('groupBy').value);
-  const m = $('measure').value, agg = $('agg').value;
-  const isDate = state.types[g] === 'date';
-  const { y: selY, m: selM } = dateSel();
-  const daily = isDate && selY && selM && g === dateIdx();   // one month chosen → one point per day
-  const pad = n => String(n).padStart(2, '0');
-  const groups = new Map();
-  if (daily && (m === 'count' || agg === 'sum')) {           // show every day of the month, even quiet ones
-    for (let d = 1; d <= new Date(selY, selM, 0).getDate(); d++) groups.set(`${selY}-${pad(selM)}-${pad(d)}`, []);
-  }
-  state.filtered.forEach(r => {
-    let key = r[g];
-    if (isDate) { if (!key) return; key = key.getFullYear() + '-' + pad(key.getMonth() + 1) + (daily ? '-' + pad(key.getDate()) : ''); }
-    else if (key === '') key = '(kosong)';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(m === 'count' ? 1 : r[m]);
-  });
-  const reduce = vals => m === 'count' ? vals.length
-    : agg === 'avg' ? numStats(vals).avg : numStats(vals).sum;
-  let out = [...groups].map(([k, vals]) => ({ key: k, value: reduce(vals) ?? 0, vals }));
-  if (isDate) out.sort((a, b) => a.key.localeCompare(b.key));
-  else {
-    out.sort((a, b) => b.value - a.value);
-    if (out.length > TOP_N) {
-      const rest = out.slice(TOP_N - 1);
-      const allVals = rest.flatMap(d => d.vals);
-      out = out.slice(0, TOP_N - 1).concat({ key: `Lain-lain (${rest.length})`, value: reduce(allVals) ?? 0, other: true });
-    }
-  }
-  return { data: out, isDate, label: m === 'count' ? 'Bilangan baris'
-           : (agg === 'avg' ? 'Purata ' : 'Jumlah ') + state.headers[m], groupLabel: state.headers[g] };
-}
-
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
-}
-
-function renderChart() {
-  const el = $('chart');
-  if ($('groupBy').value === '') { el.innerHTML = '<div class="empty">Tiada lajur teks atau tarikh untuk dikumpulkan.</div>'; return; }
-  const { data, isDate, label, groupLabel } = aggregate();
-  $('chartTitle').textContent = `${label} mengikut ${groupLabel}`;
-  $('agg').classList.toggle('hidden', $('measure').value === 'count');
-  if (!data.length) { el.innerHTML = '<div class="empty">Tiada data yang sepadan dengan tapisan semasa.</div>'; return; }
-  const m = $('measure').value;
-  state.fmtChart = v => (m !== 'count' && isMoney(m)) ? fmtMoney(v) : fmtNum(v);
-  isDate ? lineChart(el, data, label) : barChart(el, data, label);
-}
-
-function barChart(el, data, label) {
-  const W = el.clientWidth || 800, rowH = 28, padT = 8, padB = 24;
-  const labelW = Math.min(200, Math.max(80, ...data.map(d => String(d.key).length * 7)));
-  const padR = 60, H = padT + padB + data.length * rowH;
-  const max = niceMax(Math.max(...data.map(d => d.value), 0));
-  const x = v => labelW + (Math.max(v, 0) / max) * (W - labelW - padR);
-  const ticks = [0, .25, .5, .75, 1].map(t => t * max);
-  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="carta bar ${esc(label)}">`;
-  ticks.forEach(t => s += `<line x1="${x(t)}" x2="${x(t)}" y1="${padT}" y2="${H - padB}" stroke="var(--grid)"/>
-    <text x="${x(t)}" y="${H - 6}" text-anchor="middle">${fmtNum(t)}</text>`);
-  data.forEach((d, i) => {
-    const y = padT + i * rowH, bw = Math.max(x(d.value) - labelW, 0);
-    const name = String(d.key).length > 28 ? String(d.key).slice(0, 27) + '…' : d.key;
-    s += `<g class="hit" data-tip="${esc(d.key)}: ${state.fmtChart(d.value)}">
-      <rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>
-      <text class="lbl" x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(name)}</text>
-      <path d="${barPath(labelW, y + 5, bw, rowH - 10)}" fill="var(--accent)" opacity="${d.other ? .45 : 1}"/>
-      <text x="${labelW + bw + 6}" y="${y + rowH / 2 + 4}">${state.fmtChart(d.value)}</text></g>`;
-  });
-  el.innerHTML = s + '</svg><div class="tooltip"></div>';
-  attachTips(el);
 }
 
 // Bar with square baseline end and 4px rounded data end
@@ -654,31 +669,147 @@ function barPath(x, y, w, h) {
   return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
 }
 
-function lineChart(el, data, label) {
-  const W = el.clientWidth || 800, H = 300, padL = 56, padR = 16, padT = 12, padB = 30;
-  const max = niceMax(Math.max(...data.map(d => d.value), 0));
-  const n = data.length;
-  const x = i => padL + (n === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (n - 1));
-  const y = v => padT + (1 - Math.max(v, 0) / max) * (H - padT - padB);
-  const monthLabel = k => { const [yy, mm, dd] = k.split('-');
-    return dd ? new Date(yy, mm - 1, dd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })
-              : new Date(yy, mm - 1).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' }); };
-  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(label)} mengikut masa">`;
+/* ---------- Chart: Masuk & Keluar / Baki Tabung ---------- */
+const MONTHS_SHORT = ['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogo','Sep','Okt','Nov','Dis'];
+let chartTab = 'flow';
+function setChartTab(t) {
+  chartTab = t;
+  $('tabFlow').classList.toggle('on', t === 'flow'); $('tabFlow').setAttribute('aria-selected', t === 'flow');
+  $('tabBal').classList.toggle('on', t === 'bal');   $('tabBal').setAttribute('aria-selected', t === 'bal');
+  renderChart();
+}
+
+/** Time buckets that follow the Tahun / Bulan filter. Each: { label, long, start, end }. */
+function chartBuckets() {
+  const di = dateIdx(), { y, m } = dateSel();
+  const B = (start, end, label, long) => ({ start, end, label, long });
+  const monthB = (yy, mm) => B(new Date(yy, mm - 1, 1), new Date(yy, mm, 0, 23, 59, 59, 999),
+                                `${MONTHS_SHORT[mm - 1]} ${String(yy).slice(2)}`, `${MONTHS_MS[mm - 1]} ${yy}`);
+  if (y && m) {                                   // one month → weeks
+    const last = new Date(y, m, 0).getDate(), out = [];
+    for (let d = 1; d <= last; d += 7) {
+      const e = Math.min(d + 6, last);
+      out.push(B(new Date(y, m - 1, d), new Date(y, m - 1, e, 23, 59, 59, 999),
+                 `${d}–${e} ${MONTHS_SHORT[m - 1]}`, `${d}–${e} ${MONTHS_MS[m - 1]} ${y}`));
+    }
+    return { buckets: out, unit: 'minggu', scope: `${MONTHS_MS[m - 1]} ${y}` };
+  }
+  if (y) return { buckets: Array.from({ length: 12 }, (_, i) => monthB(y, i + 1)), unit: 'bulan', scope: `Tahun ${y}` };
+  const dates = state.rows.map(r => r[di]).filter(Boolean);
+  if (!dates.length) return { buckets: [], unit: 'bulan', scope: '' };
+  const years = [...new Set(dates.map(d => d.getFullYear()))].sort((a, b) => a - b);
+  if (m) return { buckets: years.map(yy => monthB(yy, m)), unit: 'tahun', scope: `Setiap ${MONTHS_MS[m - 1]}` };
+  const first = new Date(Math.min(...dates)), last = new Date(Math.max(...dates)), out = [];
+  for (let yy = first.getFullYear(), mm = first.getMonth() + 1; yy < last.getFullYear() || (yy === last.getFullYear() && mm <= last.getMonth() + 1); ) {
+    out.push(monthB(yy, mm)); if (++mm > 12) { mm = 1; yy++; }
+  }
+  return { buckets: out, unit: 'bulan', scope: 'Semua tarikh' };
+}
+
+const rowKind = r => { const t = String(r[colIndex(TYPE_COLUMN)] ?? '').trim().toUpperCase();
+  return KREDIT_LABELS.includes(t) ? 1 : DEBIT_LABELS.includes(t) ? -1 : 0; };
+const rowAmt = r => Number(r[colIndex(AMOUNT_COLUMN)]) || 0;
+const swatch = c => `<span class="swatch" style="background:${c}"></span>`;
+
+function renderChart() {
+  const el = $('chart');
+  if (dateIdx() < 0) { el.innerHTML = '<div class="empty">Lajur tarikh tidak dijumpai.</div>'; return; }
+  const { buckets, unit, scope } = chartBuckets();
+  if (!buckets.length) { el.innerHTML = '<div class="empty">Tiada data bertarikh.</div>'; return; }
+  chartTab === 'flow' ? flowChart(el, buckets, unit, scope) : balanceChart(el, buckets, unit, scope);
+}
+
+/* Tab 1: paired bars per bucket. Follows search, Tapis and the date filter. */
+function flowChart(el, buckets, unit, scope) {
+  const di = dateIdx();
+  const data = buckets.map(b => ({ ...b, in: 0, out: 0 }));
+  state.filtered.forEach(r => {
+    const d = r[di], k = rowKind(r); if (!d || !k) return;
+    const b = data.find(b => d >= b.start && d <= b.end); if (!b) return;
+    k > 0 ? (b.in += rowAmt(r)) : (b.out += rowAmt(r));
+  });
+  const unitTitle = { minggu: 'Mingguan', bulan: 'Bulanan', tahun: 'Tahunan' }[unit];
+  $('chartTitle').textContent = `Masuk & Keluar ${unitTitle} · ${scope}`;
+  const filtered = state.filtered.length !== state.rows.length && !periodLabel();
+  $('chartNote').textContent = `Masuk = ${KREDIT_LABELS.join(' + ')} · Keluar = ${DEBIT_LABELS.join(' + ')}` +
+    (filtered || ($('search').value.trim() || $('catFilterVal').value) ? ' · ditapis' : '');
+  $('chartLegend').innerHTML = `<span>${swatch('var(--s1)')}Masuk</span><span>${swatch('var(--s2)')}Keluar</span>`;
+  if (!data.some(b => b.in || b.out)) { el.innerHTML = '<div class="empty">Tiada transaksi untuk tempoh ini.</div>'; return; }
+
+  const W = el.clientWidth || 800, H = 300, padL = 64, padR = 12, padT = 12, padB = 30;
+  const max = niceMax(Math.max(...data.map(b => Math.max(b.in, b.out))));
+  const y = v => padT + (1 - v / max) * (H - padT - padB);
+  const n = data.length, slot = (W - padL - padR) / n;
+  const bw = Math.max(2, Math.min(28, (slot - 8) / 2 - 1));        // two bars + 2px gap
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc($('chartTitle').textContent)}">`;
   [0, .25, .5, .75, 1].forEach(t => s += `<line x1="${padL}" x2="${W - padR}" y1="${y(t * max)}" y2="${y(t * max)}" stroke="var(--grid)"/>
     <text x="${padL - 8}" y="${y(t * max) + 4}" text-anchor="end">${fmtNum(t * max)}</text>`);
-  const step = Math.max(1, Math.ceil(n / Math.floor((W - padL - padR) / 70)));
-  data.forEach((d, i) => { if (i % step === 0) s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${monthLabel(d.key)}</text>`; });
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((W - padL - padR) / 64))));
+  data.forEach((b, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const net = b.in - b.out;
+    const tip = `${b.long}\nMasuk   ${fmtMoney(b.in)}\nKeluar  ${fmtMoney(b.out)}\nBersih  ${net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(net))}`;
+    s += `<g class="hit" data-i="${i}" data-tip="${esc(tip)}"><rect x="${padL + slot * i}" y="${padT}" width="${slot}" height="${H - padT - padB}" fill="transparent"/>`;
+    s += `<rect class="hover-bg" x="${padL + slot * i + 1}" y="${padT}" width="${slot - 2}" height="${H - padT - padB}" fill="var(--grid)" opacity="0"/>`;
+    if (b.in)  s += `<path d="${colPath(cx - 1 - bw, y(b.in), bw, y(0) - y(b.in))}" fill="var(--s1)"/>`;
+    if (b.out) s += `<path d="${colPath(cx + 1, y(b.out), bw, y(0) - y(b.out))}" fill="var(--s2)"/>`;
+    s += '</g>';
+    if (i % step === 0) s += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${esc(b.label)}</text>`;
+  });
+  el.innerHTML = s + '</svg><div class="tooltip"></div>';
+  attachTips(el, (h, on) => h.querySelector('.hover-bg').setAttribute('opacity', on ? .6 : 0));
+}
+
+// Vertical bar: square at the baseline, 4px rounded at the top
+function colPath(x, y, w, h) {
+  if (h <= 0) return '';
+  const r = Math.min(4, w / 2, h);
+  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+
+/* Tab 2: running balance of the whole tabung at the end of each bucket. Uses all data. */
+function balanceChart(el, buckets, unit, scope) {
+  const di = dateIdx(), now = new Date();
+  buckets = buckets.filter(b => b.start <= now);          // no balance for periods that haven't started
+  if (!buckets.length) { el.innerHTML = '<div class="empty">Tempoh ini belum bermula.</div>'; $('chartTitle').textContent = `Baki Tabung · ${scope}`; return; }
+  const tx = state.rows.filter(r => r[di] && rowKind(r)).map(r => ({ d: r[di], v: rowKind(r) * rowAmt(r) })).sort((a, b) => a.d - b.d);
+  let k = 0, run = 0;
+  const ordered = buckets.slice().sort((a, b) => a.end - b.end);
+  const at = new Map();
+  ordered.forEach(b => { while (k < tx.length && tx[k].d <= b.end) run += tx[k++].v; at.set(b, run); });
+  const data = buckets.map(b => ({ ...b, value: at.get(b) }));
+  $('chartTitle').textContent = `Baki Tabung · ${scope}`;
+  $('chartNote').textContent = 'Jumlah dalam tabung pada akhir setiap ' + unit + ' · semua data';
+  $('chartLegend').innerHTML = `<span>${swatch('var(--s1)')}Baki</span>`;
+
+  const W = el.clientWidth || 800, H = 300, padL = 64, padR = 16, padT = 12, padB = 30;
+  const vals = data.map(d => d.value);
+  const hi = niceMax(Math.max(0, ...vals)), lo = Math.min(0, ...vals) < 0 ? -niceMax(-Math.min(...vals)) : 0;
+  const n = data.length;
+  const x = i => padL + (n === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (n - 1));
+  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc($('chartTitle').textContent)}">`;
+  for (let t = 0; t <= 4; t++) { const v = lo + (hi - lo) * t / 4;
+    s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+      <text x="${padL - 8}" y="${y(v) + 4}" text-anchor="end">${fmtNum(v)}</text>`; }
+  if (lo < 0) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text-2)" stroke-width="1"/>`;
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((W - padL - padR) / 64))));
+  data.forEach((d, i) => { if (i % step === 0) s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(d.label)}</text>`; });
   s += `<path d="M${x(0)},${y(0)} ${data.map((d, i) => `L${x(i)},${y(d.value)}`).join(' ')} L${x(n - 1)},${y(0)} Z" fill="var(--accent-soft)"/>`;
-  s += `<path d="${data.map((d, i) => (i ? 'L' : 'M') + x(i) + ',' + y(d.value)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<path d="${data.map((d, i) => (i ? 'L' : 'M') + x(i) + ',' + y(d.value)).join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`;
+  if (n <= 16) data.forEach((d, i) => s += `<circle cx="${x(i)}" cy="${y(d.value)}" r="3" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>`);
   s += `<line id="crosshair" y1="${padT}" y2="${H - padB}" stroke="var(--text-2)" stroke-dasharray="3 3" opacity="0"/>`;
-  s += `<circle id="dot" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" opacity="0"/>`;
-  const colW = n === 1 ? W : (W - padL - padR) / (n - 1);
-  data.forEach((d, i) => s += `<rect class="hit" data-i="${i}" data-tip="${monthLabel(d.key)}: ${state.fmtChart(d.value)}"
+  s += `<circle id="dot" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" opacity="0"/>`;
+  const colW = n === 1 ? W - padL - padR : (W - padL - padR) / (n - 1);
+  data.forEach((d, i) => s += `<rect class="hit" data-i="${i}" data-tip="${esc(`${d.long}\nBaki  ${fmtMoney(d.value)}`)}"
     x="${x(i) - colW / 2}" y="${padT}" width="${colW}" height="${H - padT - padB}" fill="transparent"/>`);
+  // label the latest value directly
+  const li = n - 1;
+  s += `<text x="${Math.min(x(li), W - padR)}" y="${y(data[li].value) - 10}" text-anchor="${n === 1 ? 'middle' : 'end'}" class="lbl">${fmtMoney(data[li].value)}</text>`;
   el.innerHTML = s + '</svg><div class="tooltip"></div>';
   const ch = el.querySelector('#crosshair'), dot = el.querySelector('#dot');
-  attachTips(el, (target, on) => {
-    const i = Number(target.dataset.i);
+  attachTips(el, (t, on) => {
+    const i = Number(t.dataset.i);
     ch.setAttribute('x1', x(i)); ch.setAttribute('x2', x(i)); ch.setAttribute('opacity', on ? 1 : 0);
     dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(data[i].value)); dot.setAttribute('opacity', on ? 1 : 0);
   });
@@ -693,11 +824,41 @@ function attachTips(el, onHover) {
       tip.style.left = (e.clientX - b.left) + 'px'; tip.style.top = (e.clientY - b.top) + 'px';
       if (onHover) onHover(h, true);
     });
-    h.addEventListener('mouseleave', () => { tip.style.opacity = 0; if (onHover) onHover(h, false); });
+    h.addEventListener('mouseleave', e => {
+      if (e.isTrusted && Date.now() - (h._tapAt || 0) < 600) return;   // phones send a stray "leave" right after a tap
+      tip.style.opacity = 0; if (onHover) onHover(h, false);
+    });
+    h.addEventListener('click', e => {   // tap on phones: show this one, hide the others
+      el.querySelectorAll('.hit').forEach(o => { if (o !== h) { o._tapAt = 0; o.dispatchEvent(new MouseEvent('mouseleave')); } });
+      h.dispatchEvent(new MouseEvent('mousemove', { clientX: e.clientX, clientY: e.clientY }));
+      h._tapAt = Date.now();
+    });
   });
 }
 
 /* ---------- Data table ---------- */
+/* One record as a card (phones). A=Tarikh, B=Jenis, C=Amaun, D=Nama, E=Pautan; other columns listed below. */
+function recordCard(r) {
+  const di = colIndex(DATE_COLUMN), ti = colIndex(TYPE_COLUMN), ai = colIndex(AMOUNT_COLUMN), ni = colIndex(PIE_GROUP_COLUMN);
+  const li = LINK_COLUMNS.map(colIndex);
+  const type = String(r[ti] ?? '').trim().toUpperCase();
+  const sign = KREDIT_LABELS.includes(type) ? '+' : DEBIT_LABELS.includes(type) ? '−' : '';
+  const amt = r[ai] === null || r[ai] === '' ? '' : sign + fmtMoney(r[ai]);
+  const links = li.map(i => cellHtml(r[i], i)).filter(x => x && x.startsWith('<a')).join(' ');
+  const extra = r.map((v, i) => [v, i]).filter(([v, i]) => ![di, ti, ai, ni, ...li].includes(i) && !isBlank(v))
+    .map(([v, i]) => `<div class="rec-extra">${esc(state.headers[i])}: ${cellHtml(v, i)}</div>`).join('');
+  return `<div class="rec">
+    <div class="rec-top"><span class="rec-name">${esc(r[ni] || '—')}</span><span class="rec-amt">${amt}</span></div>
+    <div class="rec-meta"><span>${esc(fmtDate(r[di]))}</span>${type ? `<span class="badge">${esc(type)}</span>` : ''}${links}</div>
+    ${extra}</div>`;
+}
+
+function syncMobileSort() {
+  const di = colIndex(DATE_COLUMN), ai = colIndex(AMOUNT_COLUMN);
+  const v = state.sortCol === di ? `date:${state.sortDir}` : state.sortCol === ai ? `amt:${state.sortDir}` : '';
+  $('mobileSort').value = [...$('mobileSort').options].some(o => o.value === v) ? v : '';
+}
+
 function renderTable() {
   let rows = state.filtered.slice();
   if (state.sortCol >= 0) {
@@ -718,6 +879,8 @@ function renderTable() {
     `<td class="${state.types[i] === 'number' ? 'num' : ''}">${cellHtml(v, i)}</td>`).join('') + '</tr>');
   if (!slice.length) h += `<tr><td colspan="${state.headers.length}" class="empty">Tiada baris yang sepadan.</td></tr>`;
   $('dataTable').innerHTML = h + '</tbody>';
+  $('dataCards').innerHTML = slice.length ? slice.map(recordCard).join('') : '<div class="empty">Tiada baris yang sepadan.</div>';
+  syncMobileSort();
   $('rowCount').textContent = rows.length.toLocaleString(LOCALE) + ' baris';
   $('pageInfo').textContent = `Halaman ${state.page + 1} daripada ${pages}`;
   $('prevPage').disabled = state.page === 0;
@@ -754,9 +917,16 @@ $('search').addEventListener('input', applyFilters);
 $('yearSel').addEventListener('change', onYearChange);
 $('monthSel').addEventListener('change', onMonthChange);
 $('dateChip').addEventListener('click', clearDate);
+$('mobileSort').addEventListener('change', () => {
+  const v = $('mobileSort').value;
+  if (!v) { state.sortCol = -1; state.sortDir = 1; }
+  else { const [k, d] = v.split(':'); state.sortCol = colIndex(k === 'date' ? DATE_COLUMN : AMOUNT_COLUMN); state.sortDir = Number(d); }
+  state.page = 0; renderTable();
+});
 $('catFilterCol').addEventListener('change', onFilterColChange);
 $('catFilterVal').addEventListener('change', applyFilters);
-['groupBy', 'measure', 'agg'].forEach(id => $(id).addEventListener('change', renderChart));
+$('tabFlow').addEventListener('click', () => setChartTab('flow'));
+$('tabBal').addEventListener('click', () => setChartTab('bal'));
 $('prevPage').addEventListener('click', () => { state.page--; renderTable(); });
 $('nextPage').addEventListener('click', () => { state.page++; renderTable(); });
 let resizeT; window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderChart, 150); });
