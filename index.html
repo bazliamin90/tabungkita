@@ -670,6 +670,7 @@ function barPath(x, y, w, h) {
 }
 
 /* ---------- Chart: Masuk & Keluar / Baki Tabung ---------- */
+const DEFAULT_MONTHS = 12;   // chart period when no Tahun / Bulan is chosen
 const MONTHS_SHORT = ['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogo','Sep','Okt','Nov','Dis'];
 let chartTab = 'flow';
 function setChartTab(t) {
@@ -699,11 +700,13 @@ function chartBuckets() {
   if (!dates.length) return { buckets: [], unit: 'bulan', scope: '' };
   const years = [...new Set(dates.map(d => d.getFullYear()))].sort((a, b) => a - b);
   if (m) return { buckets: years.map(yy => monthB(yy, m)), unit: 'tahun', scope: `Setiap ${MONTHS_MS[m - 1]}` };
-  const first = new Date(Math.min(...dates)), last = new Date(Math.max(...dates)), out = [];
-  for (let yy = first.getFullYear(), mm = first.getMonth() + 1; yy < last.getFullYear() || (yy === last.getFullYear() && mm <= last.getMonth() + 1); ) {
-    out.push(monthB(yy, mm)); if (++mm > 12) { mm = 1; yy++; }
+  // No date filter: the last DEFAULT_MONTHS months, ending with the current month
+  const now = new Date(), out = [];
+  for (let i = DEFAULT_MONTHS - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push(monthB(d.getFullYear(), d.getMonth() + 1));
   }
-  return { buckets: out, unit: 'bulan', scope: 'Semua tarikh' };
+  return { buckets: out, unit: 'bulan', scope: `${DEFAULT_MONTHS} Bulan Terakhir` };
 }
 
 const rowKind = r => { const t = String(r[colIndex(TYPE_COLUMN)] ?? '').trim().toUpperCase();
